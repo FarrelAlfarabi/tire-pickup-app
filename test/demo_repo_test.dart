@@ -37,9 +37,17 @@ void main() {
     expect(r2.hasBad, isTrue);
 
     await repo.demoLogin(Role.finance);
+    // Finance pays but never approves.
+    expect(() => repo.decide(r1, ReportStatus.approved, ''), throwsA(isA<AppError>()));
+
+    await repo.demoLogin(Role.admin);
     final n = await repo.decide(r1, ReportStatus.approved, '', countedTotal: 5);
+    // A decided report cannot be flipped.
+    expect(() => repo.decide(n, ReportStatus.rejected, 'oops'), throwsA(isA<AppError>()));
+    expect(() => repo.markPaid(n, 'TRF0'), throwsA(isA<AppError>())); // admin cannot pay
     expect(n.flags.any((f) => f.kind == 'count_mismatch' && f.level == 'bad'), isTrue);
     expect((await repo.partners()).any((p) => p.nib == '1111111111111'), isTrue);
+    await repo.demoLogin(Role.finance);
     expect((await repo.bankFor(n))?['masked'], '******4821');
     final paid = await repo.markPaid(n, 'TRF1');
     expect(paid.paymentStatus, 'paid');

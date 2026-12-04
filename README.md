@@ -26,14 +26,15 @@ Local run: `flutter run -d chrome --dart-define=SUPABASE_URL=... --dart-define=S
 ## Fraud checks (all in `submit_report()` on the server)
 | Check | How | Limit |
 |---|---|---|
-| Duplicate photo | SHA-256 of file bytes compared with every other report | Exact copies only. Re-saved, cropped, or screenshotted photos pass. Needs perceptual hashing later. |
+| Duplicate photo | SHA-256 from the app plus the storage server's own eTag, compared with every other report (eTag cannot be forged by the app) | Exact copies only. Re-saved, cropped, or screenshotted photos pass. Needs perceptual hashing later. |
 | Duplicate report | Same NIB or same address (punctuation ignored) within 30 days | Typos in the address pass. |
 | Weight sanity | Claimed kg vs min/max kg per tire type | Ranges are DRAFT guesses in the `settings` table. |
 | Count cap | Over 500 tires per report | DRAFT cap. |
 | NIB format | 13 digits | Does NOT check the NIB with OSS. Admin checks manually. |
 | Survey mismatch | Admin's counted tires vs claim (over 10% warn, over 30% bad) | Depends on the admin entering numbers. |
 | Blocked partner | NIB belongs to a blocked partner | |
-| Rate limit | 5 reports per user per day | |
+| Rate limit | 5 reports per user per day (safe against parallel submits) | |
+| Fake or reused files | Each file must exist in the bucket, a file backs one report only, the same photo cannot be listed twice, max 1 NIB, 1 PO, 5 photos | |
 
 Reporters cannot see which check flagged them (so they cannot tune around the checks).
 
@@ -61,7 +62,14 @@ Reporters cannot see which check flagged them (so they cannot tune around the ch
 - Light theme only. Dark mode is not supported.
 - Status is shown with an icon and a word, not color alone.
 
+## Roles (after 0002)
+- Admin: decides reports (only open ones, never their own) and blocks partners.
+- Finance: pays approved reports (never their own, never a blocked NIB). Cannot approve.
+- No table is written directly by the app. All writes go through the SQL functions.
+
 ## Database safety
+- Migrations: `0001_init.sql`, then `0002_security_fixes.sql`. Each has a rollback in `supabase/rollback/`.
+- Run `bash supabase/tests/run_local.sh` as a non-root user with PostgreSQL 16 to run the 0002 SQL test and both rollbacks on a throwaway database.
 - `supabase/rollback/0001_init_down.sql` undoes the first migration (deletes all app data).
 - `supabase/tests/0001_test.sql` is a local-only SQL test (run on a fresh throwaway Postgres with `stub_local_only.sql` first).
 - Not yet done: automatic SQL tests in CI, a paged list screen, dark mode.
