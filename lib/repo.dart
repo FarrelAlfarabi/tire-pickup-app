@@ -215,6 +215,11 @@ class DemoRepo implements Repo {
   @override
   Future<Report> decide(Report r, ReportStatus decision, String note,
       {int? countedTotal, double? countedKg}) async {
+    // Same rules as decide_report() on the server.
+    if (_user?.role != Role.admin) throw AppError('Hanya admin.');
+    if (r.status != ReportStatus.submitted && r.status != ReportStatus.needsFix) {
+      throw AppError('Laporan sudah diputus. Tidak bisa diubah.');
+    }
     final flags = r.flags.where((f) => f.kind != 'count_mismatch').toList();
     if (countedTotal != null && r.total > 0) {
       final diff = (countedTotal - r.total).abs() / r.total;
@@ -250,6 +255,10 @@ class DemoRepo implements Repo {
 
   @override
   Future<Report> markPaid(Report r, String transferRef) async {
+    if (_user?.role != Role.finance) throw AppError('Hanya admin keuangan.');
+    if (r.status != ReportStatus.approved || r.paymentStatus == 'paid') {
+      throw AppError('Laporan belum disetujui atau sudah dibayar.');
+    }
     final n = r.copyWith(paymentStatus: 'paid', transferRef: transferRef);
     _replace(n);
     return n;

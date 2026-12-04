@@ -1250,6 +1250,10 @@ class _AdminDetailState extends State<AdminDetail> {
   @override
   Widget build(BuildContext context) {
     final isFinance = repo.user?.role == Role.finance;
+    // Only admin decides, and only while the report is still open. Finance
+    // pays but never approves (the server enforces the same rule).
+    final canDecide = repo.user?.role == Role.admin &&
+        (r.status == ReportStatus.submitted || r.status == ReportStatus.needsFix);
     return Scaffold(
       appBar: AppBar(title: Text('${r.code} · ${r.name}', style: const TextStyle(fontSize: 17))),
       body: SingleChildScrollView(
@@ -1349,7 +1353,7 @@ class _AdminDetailState extends State<AdminDetail> {
           const SizedBox(height: 8),
         ])),
       ),
-      bottomNavigationBar: Material(
+      bottomNavigationBar: !canDecide ? null : Material(
         color: Colors.white,
         elevation: 8,
         child: SafeArea(
